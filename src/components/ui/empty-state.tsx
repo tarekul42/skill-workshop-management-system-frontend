@@ -15,12 +15,7 @@ import { cn } from "@/lib/utils";
 // ─── Props ──────────────────────────────────────────────────────────
 
 type EmptyStateVariant =
-  | "workshops"
-  | "enrollments"
-  | "payments"
-  | "users"
-  | "calendar"
-  | "default";
+  "workshops" | "enrollments" | "payments" | "users" | "calendar" | "default";
 
 interface EmptyStateProps {
   variant?: EmptyStateVariant;

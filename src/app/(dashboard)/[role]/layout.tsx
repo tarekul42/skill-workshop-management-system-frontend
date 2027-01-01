@@ -84,10 +84,7 @@ export default async function DashboardLayout({
   }
 
   const normalizedRole = role.toUpperCase().replace("-", "_") as
-    | "SUPER_ADMIN"
-    | "ADMIN"
-    | "INSTRUCTOR"
-    | "STUDENT";
+    "SUPER_ADMIN" | "ADMIN" | "INSTRUCTOR" | "STUDENT";
 
   return (
     <TooltipProvider>
