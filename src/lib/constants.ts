@@ -2,6 +2,13 @@ const _BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL;
 
 export const BACKEND_API_URL = _BACKEND_URL ?? "http://localhost:5000";
 
+// Server-only override for server-side fetches (prefetch/SSR). Not prefixed
+// with NEXT_PUBLIC_, so it is never exposed to the browser. Use it when the
+// server should reach the backend at a different address than the client
+// (internal URL in production, unreachable stub in E2E so client-side
+// request mocks govern). Falls back to the public URL when unset.
+export const SERVER_BACKEND_API_URL = process.env.BACKEND_API_URL ?? BACKEND_API_URL;
+
 export const FRONTEND_URL = process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000";
 
 export const DASHBOARD_ROUTES = {
