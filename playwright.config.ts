@@ -45,5 +45,12 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
+    env: {
+      // Server-prefetched pages (workshops/categories/home) fetch on the
+      // server, where page.route mocks cannot intercept. Point the
+      // server-only backend URL at an unreachable address so prefetch
+      // degrades fast and the client-side mocks govern the data.
+      BACKEND_API_URL: "http://127.0.0.1:5998/api/v1",
+    },
   },
 });

@@ -1,4 +1,10 @@
-import { BACKEND_API_URL } from "./constants";
+import { BACKEND_API_URL, SERVER_BACKEND_API_URL } from "./constants";
+
+// Server-side calls (SSR/prefetch) may use a server-only backend address;
+// browser calls always use the public URL.
+function apiBaseUrl(): string {
+  return typeof window === "undefined" ? SERVER_BACKEND_API_URL : BACKEND_API_URL;
+}
 
 // ─── Auth session expired helper ──────────────────────────────────
 
@@ -82,7 +88,7 @@ async function attemptTokenRefresh(
   isRefreshing = true;
   refreshPromise = (async () => {
     try {
-      const refreshRes = await fetch(`${BACKEND_API_URL}/auth/refresh-token`, {
+      const refreshRes = await fetch(`${apiBaseUrl()}/auth/refresh-token`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -172,7 +178,7 @@ export async function apiRequest<T>(
 ): Promise<T | PaginatedResult<T>> {
   const { method = "GET", body, headers = {}, skipCsrf = false, returnMeta = false } = options;
 
-  const url = `${BACKEND_API_URL}${endpoint}`;
+  const url = `${apiBaseUrl()}${endpoint}`;
   const isFormData = body instanceof FormData;
 
   const fetchHeaders: Record<string, string> = { ...headers };
@@ -189,7 +195,7 @@ export async function apiRequest<T>(
   const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
   if (isMutating && !isCsrfExempt(endpoint) && !skipCsrf) {
     try {
-      const csrfRes = await fetch(`${BACKEND_API_URL}/csrf-token`, {
+      const csrfRes = await fetch(`${apiBaseUrl()}/csrf-token`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: "include",
       });
