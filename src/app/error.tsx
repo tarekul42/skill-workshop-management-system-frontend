@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { AlertTriangle, RefreshCcw, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
   useEffect(() => {
     // Log the error to an error reporting service
     console.error("Global Error Boundary:", error);
@@ -58,12 +60,7 @@ export default function Error({
           <RefreshCcw className="size-4" />
           Try Again
         </Button>
-        <Button
-          variant="outline"
-          onClick={() => (window.location.href = "/")}
-          size="lg"
-          className="gap-2"
-        >
+        <Button variant="outline" onClick={() => router.push("/")} size="lg" className="gap-2">
           <Home className="size-4" />
           Return Home
         </Button>

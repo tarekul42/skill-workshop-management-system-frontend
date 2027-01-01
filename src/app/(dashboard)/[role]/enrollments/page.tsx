@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   MoreHorizontal,
@@ -225,6 +226,7 @@ function StudentEnrollmentDetailDialog({
 
 export default function EnrollmentsPage({ params }: PageProps) {
   const { role } = React.use(params);
+  const router = useRouter();
 
   // ── Admin/Instructor state ───────────────────────────────────────
   const [page, setPage] = useState(1);
@@ -417,7 +419,7 @@ export default function EnrollmentsPage({ params }: PageProps) {
               action={{
                 label: "Browse Workshops",
                 onClick: () => {
-                  window.location.href = "/workshops";
+                  router.push("/workshops");
                 },
               }}
             />
