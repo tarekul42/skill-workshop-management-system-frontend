@@ -3,7 +3,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "@radix-ui/react-slot";
-import { motion, AnimatePresence } from "framer-motion";
 import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -65,30 +64,19 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     return (
-      <motion.button
-        whileTap={{ scale: 0.97 }}
-        transition={{ type: "spring", stiffness: 400, damping: 15 }}
-        className={cn(buttonVariants({ variant, size, className }))}
+      <button
+        className={cn("relative", buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={props.disabled || loading}
         {...props}
       >
-        <AnimatePresence mode="wait">
-          {loading && (
-            <motion.span
-              key="spinner"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.15 }}
-              className="absolute inset-0 flex items-center justify-center"
-            >
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </motion.span>
-          )}
-        </AnimatePresence>
+        {loading && (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </span>
+        )}
         <span className={cn("flex items-center gap-2", loading && "opacity-0")}>{children}</span>
-      </motion.button>
+      </button>
     );
   }
 );
