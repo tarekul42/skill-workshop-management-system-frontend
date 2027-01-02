@@ -79,6 +79,11 @@ describe("apiClient", () => {
   it("should not attach Authorization header when no access token", async () => {
     sessionStorageMock.removeItem("skillworkshop_access_token");
 
+    // CSRF fetch (register is not CSRF-exempt on the backend)
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ csrfToken: "test-csrf" }),
+    });
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: () => Promise.resolve({ success: true, data: {} }),
@@ -87,9 +92,10 @@ describe("apiClient", () => {
     const { apiClient } = await import("@/lib/api-client");
     await apiClient("/user/register", { method: "POST", body: {} });
 
-    const fetchCall = mockFetch.mock.calls[0];
+    const fetchCall = mockFetch.mock.calls[1];
     const headers = fetchCall[1]?.headers as Record<string, string>;
     expect(headers?.Authorization).toBeUndefined();
+    expect(headers?.["x-csrf-token"]).toBe("test-csrf");
   });
 
   it("should fetch CSRF token before mutating requests", async () => {
@@ -115,7 +121,11 @@ describe("apiClient", () => {
     expect(mockFetch.mock.calls[0][0]).toContain("/csrf-token");
   });
 
-  it("should skip CSRF for exempt paths like login", async () => {
+  it("should fetch CSRF token before login (backend does not exempt it)", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ csrfToken: "test-csrf" }),
+    });
     mockFetch.mockResolvedValueOnce({
       ok: true,
       json: () =>
@@ -131,9 +141,30 @@ describe("apiClient", () => {
       body: { email: "test@test.com", password: "pass" },
     });
 
-    // Should only make one fetch call (no CSRF)
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[0][0]).toContain("/csrf-token");
+    expect(mockFetch.mock.calls[1][0]).toContain("/auth/login");
+    const headers = mockFetch.mock.calls[1][1]?.headers as Record<string, string>;
+    expect(headers?.["x-csrf-token"]).toBe("test-csrf");
+    expect(headers?.["X-Requested-With"]).toBe("XMLHttpRequest");
+  });
+
+  it("should skip CSRF fetch for header-protected exempt paths", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ success: true, data: {} }),
+    });
+
+    const { apiClient } = await import("@/lib/api-client");
+    await apiClient("/auth/forgot-password", {
+      method: "POST",
+      body: { email: "test@test.com" },
+    });
+
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(mockFetch.mock.calls[0][0]).toContain("/auth/login");
+    const headers = mockFetch.mock.calls[0][1]?.headers as Record<string, string>;
+    expect(headers?.["X-Requested-With"]).toBe("XMLHttpRequest");
+    expect(headers?.["x-csrf-token"]).toBeUndefined();
   });
 
   it("should throw ApiError on non-ok response", async () => {
