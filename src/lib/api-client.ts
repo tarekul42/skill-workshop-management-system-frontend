@@ -27,9 +27,10 @@ export function handleSessionExpired(): void {
   window.location.assign("/login");
 }
 
+// Paths the backend exempts from the CSRF token itself. Login and
+// register are NOT exempt on the backend, so they must fetch and send
+// the token like any other mutating request.
 const CSRF_EXEMPT_PATHS = [
-  "/user/register",
-  "/auth/login",
   "/auth/forgot-password",
   "/otp/send",
   "/otp/verify",
@@ -40,6 +41,23 @@ const CSRF_EXEMPT_PATHS = [
 
 function isCsrfExempt(endpoint: string): boolean {
   return CSRF_EXEMPT_PATHS.some((p) => endpoint.startsWith(p));
+}
+
+// Auth endpoints where a 401 means "bad credentials / no session", not
+// "expired access token" — never attempt a token refresh for these.
+const NO_REFRESH_PATHS = [
+  "/user/register",
+  "/auth/login",
+  "/auth/forgot-password",
+  "/otp/send",
+  "/otp/verify",
+  "/auth/google",
+  "/auth/exchange-code",
+  "/auth/refresh-token",
+];
+
+function isNoRefresh(endpoint: string): boolean {
+  return NO_REFRESH_PATHS.some((p) => endpoint.startsWith(p));
 }
 
 const TOKEN_KEY = "skillworkshop_access_token";
@@ -90,7 +108,10 @@ async function attemptTokenRefresh(
     try {
       const refreshRes = await fetch(`${apiBaseUrl()}/auth/refresh-token`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
         credentials: "include",
       });
 
@@ -193,6 +214,11 @@ export async function apiRequest<T>(
   }
 
   const isMutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  if (isMutating) {
+    // Backend header-protected exempt paths (forgot-password, OTP,
+    // exchange-code, refresh-token) require this custom header.
+    fetchHeaders["X-Requested-With"] = "XMLHttpRequest";
+  }
   if (isMutating && !isCsrfExempt(endpoint) && !skipCsrf) {
     try {
       const csrfRes = await fetch(`${apiBaseUrl()}/csrf-token`, {
@@ -228,7 +254,7 @@ export async function apiRequest<T>(
     throw new ApiError(0, "Network error. Please check your internet connection.");
   }
 
-  if (response.status === 401 && !isCsrfExempt(endpoint)) {
+  if (response.status === 401 && !isNoRefresh(endpoint)) {
     response = await attemptTokenRefresh(fetchHeaders, url, fetchOptions);
   }
 
