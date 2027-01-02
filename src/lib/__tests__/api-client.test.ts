@@ -230,6 +230,46 @@ describe("apiClient", () => {
     expect(fetchCall[1]?.headers).not.toHaveProperty("Content-Type");
   });
 
+  it("should retry once with a fresh CSRF token when the backend rejects it", async () => {
+    // Initial CSRF fetch
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ csrfToken: "stale-csrf" }),
+    });
+    // First attempt rejected for stale token
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: () =>
+        Promise.resolve({
+          success: false,
+          message: "Invalid CSRF token.",
+          code: "CSRF_TOKEN_INVALID",
+        }),
+    });
+    // Fresh CSRF fetch
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ csrfToken: "fresh-csrf" }),
+    });
+    // Retried request succeeds
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ success: true, data: { ok: true } }),
+    });
+
+    const { apiClient } = await import("@/lib/api-client");
+    const result = await apiClient<{ ok: boolean }>("/workshop/create", {
+      method: "POST",
+      body: { title: "Workshop" },
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+    const retryHeaders = mockFetch.mock.calls[3][1]?.headers as Record<string, string>;
+    expect(retryHeaders?.["x-csrf-token"]).toBe("fresh-csrf");
+  });
+
   it("should set Content-Type to application/json for non-FormData bodies", async () => {
     // CSRF token fetch
     mockFetch.mockResolvedValueOnce({

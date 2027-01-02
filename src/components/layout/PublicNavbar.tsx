@@ -83,7 +83,7 @@ export function PublicNavbar() {
 
   const handleLogout = async () => {
     try {
-      await apiClient("/auth/logout", { method: "POST", skipCsrf: true });
+      await apiClient("/auth/logout", { method: "POST" });
     } catch {
       // Continue cleanup
     }

@@ -291,7 +291,7 @@ export function DashboardSidebar({ role }: { role: string }) {
 
   const handleLogout = async () => {
     try {
-      await apiClient("/auth/logout", { method: "POST", skipCsrf: true });
+      await apiClient("/auth/logout", { method: "POST" });
     } catch {
       // Logout server call is best-effort; local cleanup happens below
     }

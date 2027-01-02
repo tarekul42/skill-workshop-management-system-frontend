@@ -5,8 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { GraduationCap, Loader2 } from "lucide-react";
 import { saveUser, redirectToDashboard } from "@/lib/auth-helpers";
 import { setSecureAuthCookie } from "@/app/actions/auth";
-import { storeAccessToken } from "@/lib/api-client";
-import { BACKEND_API_URL } from "@/lib/constants";
+import { apiClient, storeAccessToken } from "@/lib/api-client";
+import type { LoginResponse } from "@/lib/api/shared";
 
 /**
  * Google OAuth callback page.
@@ -43,24 +43,16 @@ function GoogleCallbackContent() {
 
         // Exchange the one-time code for tokens via a secure POST request.
         // This keeps access tokens out of the URL entirely.
-        const res = await fetch(`${BACKEND_API_URL}/auth/exchange-code`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
-        });
-
-        if (!res.ok) {
-          const errorData = await res.json().catch(() => null);
-          throw new Error(errorData?.message || `Token exchange failed (HTTP ${res.status})`);
-        }
-
-        const json = await res.json();
-
-        if (!json.success || !json.data) {
-          throw new Error("Invalid response from token exchange");
-        }
-
-        const { accessToken, user } = json.data;
+        // Use the shared API client so the request carries the
+        // `X-Requested-With: XMLHttpRequest` header the backend's
+        // header-protected CSRF exemption requires (and sends credentials).
+        const { accessToken, user } = await apiClient<Pick<LoginResponse, "accessToken" | "user">>(
+          "/auth/exchange-code",
+          {
+            method: "POST",
+            body: { code },
+          }
+        );
 
         if (!accessToken || !user) {
           throw new Error("Missing tokens or user data in exchange response");

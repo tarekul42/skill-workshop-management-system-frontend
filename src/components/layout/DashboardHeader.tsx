@@ -51,7 +51,7 @@ export function DashboardHeader({ onMenuClick }: DashboardHeaderProps) {
 
   const handleLogout = async () => {
     try {
-      await apiClient("/auth/logout", { method: "POST", skipCsrf: true });
+      await apiClient("/auth/logout", { method: "POST" });
     } catch {
       // Continue with client-side cleanup even if backend call fails
     }

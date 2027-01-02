@@ -2,6 +2,12 @@ const _BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_API_URL;
 
 export const BACKEND_API_URL = _BACKEND_URL ?? "http://localhost:5000";
 
+// Browser-side API base. Requests go to the frontend's own origin and are
+// proxied to the backend by the Next.js rewrite in next.config.ts. Keeping
+// the browser on a single origin makes the CSRF cookies first-party, so
+// cross-site cookie blocking (Brave/Safari) cannot strip them.
+export const BROWSER_BACKEND_API_URL = "/api/v1";
+
 // Server-only override for server-side fetches (prefetch/SSR). Not prefixed
 // with NEXT_PUBLIC_, so it is never exposed to the browser. Use it when the
 // server should reach the backend at a different address than the client

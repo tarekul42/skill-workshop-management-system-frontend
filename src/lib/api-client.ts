@@ -1,9 +1,10 @@
-import { BACKEND_API_URL, SERVER_BACKEND_API_URL } from "./constants";
+import { BROWSER_BACKEND_API_URL, SERVER_BACKEND_API_URL } from "./constants";
 
 // Server-side calls (SSR/prefetch) may use a server-only backend address;
-// browser calls always use the public URL.
+// browser calls use the same-origin Next.js proxy so CSRF cookies remain
+// first-party (see next.config.ts rewrites).
 function apiBaseUrl(): string {
-  return typeof window === "undefined" ? SERVER_BACKEND_API_URL : BACKEND_API_URL;
+  return typeof window === "undefined" ? SERVER_BACKEND_API_URL : BROWSER_BACKEND_API_URL;
 }
 
 // ─── Auth session expired helper ──────────────────────────────────
@@ -82,6 +83,35 @@ export function storeAccessToken(token: string): void {
 }
 
 const SESSION_EXPIRED_MSG = "Session expired. Please log in again.";
+
+// Deduplicates concurrent CSRF token fetches. Two parallel first-time
+// mutations would otherwise race: each would create its own session/token
+// pair, and the last response's cookie would invalidate the other request.
+let csrfTokenRequest: Promise<string | null> | null = null;
+
+async function fetchCsrfToken(authToken: string | null): Promise<string | null> {
+  if (!csrfTokenRequest) {
+    csrfTokenRequest = (async () => {
+      try {
+        const res = await fetch(`${apiBaseUrl()}/csrf-token`, {
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { csrfToken?: unknown };
+        return typeof data?.csrfToken === "string" && data.csrfToken.length > 0
+          ? data.csrfToken
+          : null;
+      } catch {
+        return null;
+      } finally {
+        csrfTokenRequest = null;
+      }
+    })();
+  }
+  return csrfTokenRequest;
+}
 
 // Refresh mutex to prevent concurrent token refresh calls
 let isRefreshing = false;
@@ -219,20 +249,11 @@ export async function apiRequest<T>(
     // exchange-code, refresh-token) require this custom header.
     fetchHeaders["X-Requested-With"] = "XMLHttpRequest";
   }
-  if (isMutating && !isCsrfExempt(endpoint) && !skipCsrf) {
-    try {
-      const csrfRes = await fetch(`${apiBaseUrl()}/csrf-token`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: "include",
-      });
-      if (csrfRes.ok) {
-        const csrfData = await csrfRes.json();
-        if (csrfData?.csrfToken) {
-          fetchHeaders["x-csrf-token"] = csrfData.csrfToken;
-        }
-      }
-    } catch {
-      // Non-critical
+  const needsCsrf = isMutating && !isCsrfExempt(endpoint) && !skipCsrf;
+  if (needsCsrf) {
+    const csrfToken = await fetchCsrfToken(token);
+    if (csrfToken) {
+      fetchHeaders["x-csrf-token"] = csrfToken;
     }
   }
 
@@ -258,7 +279,27 @@ export async function apiRequest<T>(
     response = await attemptTokenRefresh(fetchHeaders, url, fetchOptions);
   }
 
-  const json = (await response.json().catch(() => null)) as ApiResponse<T>;
+  let json = (await response.json().catch(() => null)) as ApiResponse<T> & {
+    code?: string;
+  };
+
+  // A CSRF token can go stale (e.g. the cookie was cleared or rotated).
+  // Fetch a fresh token once and replay the request before surfacing 403.
+  if (needsCsrf && response.status === 403 && json?.code === "CSRF_TOKEN_INVALID") {
+    const freshToken = await fetchCsrfToken(getAccessToken());
+    if (freshToken) {
+      fetchHeaders["x-csrf-token"] = freshToken;
+      try {
+        response = await fetch(url, fetchOptions);
+        json = (await response.json().catch(() => null)) as ApiResponse<T> & {
+          code?: string;
+        };
+      } catch (err) {
+        console.error("Network error during API request retry:", err);
+        throw new ApiError(0, "Network error. Please check your internet connection.");
+      }
+    }
+  }
 
   if (!response.ok || !json?.success) {
     const status = response.status;
